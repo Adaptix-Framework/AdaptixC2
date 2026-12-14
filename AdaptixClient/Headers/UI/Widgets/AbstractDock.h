@@ -19,6 +19,7 @@
 #include <QTimer>
 #include <QScrollBar>
 #include <QSet>
+#include <QScopedValueRollback>
 #include <MainAdaptix.h>
 #include <Client/Settings.h>
 #include <typeinfo>
@@ -66,6 +67,7 @@ protected:
 
     QSet<int> m_newTableRows;
     int m_newTextPosition = -1;
+    bool m_checkingNewContentVisibility = false;
     QSet<QAbstractItemView*> m_trackedViews;
     QSet<QAbstractScrollArea*> m_trackedTextEdits;
 
@@ -224,6 +226,10 @@ private Q_SLOTS:
     }
 
     void onScroll() {
+        if (m_checkingNewContentVisibility)
+            return;
+
+        QScopedValueRollback<bool> guard(m_checkingNewContentVisibility, true);
         checkNewContentVisibility();
     }
 
@@ -240,22 +246,33 @@ private Q_SLOTS:
         bool hasVisibleViews = false;
 
         if (!m_newTableRows.isEmpty()) {
+            // Querying an item view can run layout logic and emit further scroll or
+            // model signals. Iterate over a snapshot so those signals cannot
+            // invalidate the iterators used here.
+            const QSet<int> rowsToCheck = m_newTableRows;
+            QSet<int> visibleRows;
+
             for (auto* view : m_trackedViews) {
                 if (!view->isVisible()) continue;
                 hasVisibleViews = true;
 
-                QSet<int> stillHidden;
-                for (int row : m_newTableRows) {
-                    QModelIndex idx = view->model()->index(row, 0);
+                QAbstractItemModel* model = view->model();
+                if (!model) continue;
+
+                for (int row : rowsToCheck) {
+                    QModelIndex idx = model->index(row, 0);
                     QRect rect = view->visualRect(idx);
-                    if (!view->viewport()->rect().intersects(rect)) {
-                        stillHidden.insert(row);
+                    if (view->viewport()->rect().intersects(rect)) {
+                        visibleRows.insert(row);
                     }
                 }
-                m_newTableRows = stillHidden;
             }
 
-            if (!hasVisibleViews && !m_trackedViews.isEmpty()) {
+            if (hasVisibleViews) {
+                for (int row : visibleRows) {
+                    m_newTableRows.remove(row);
+                }
+            } else if (!m_trackedViews.isEmpty()) {
                 m_newTableRows.clear();
             }
         }
