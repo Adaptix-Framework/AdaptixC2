@@ -294,8 +294,13 @@ protected:
 
     void drawBranches(QPainter* painter, const QRect& rect, const QModelIndex& index) const override {
         QVariant bgVar = index.data(Qt::BackgroundRole);
-        if (bgVar.isValid())
+        if (selectionModel() && selectionModel()->isSelected(index)) {
+            const QColor customBg = bgVar.isValid() ? bgVar.value<QBrush>().color() : QColor();
+            paintFeedTableCellBackground(painter, rect, /*selected=*/true, /*hovered=*/false,
+                                         index.row() % 2 == 1, /*firstColumn=*/false, customBg);
+        } else if (bgVar.isValid()) {
             painter->fillRect(rect, bgVar.value<QBrush>());
+        }
 
         if (rect.width() <= 0)
             return;
