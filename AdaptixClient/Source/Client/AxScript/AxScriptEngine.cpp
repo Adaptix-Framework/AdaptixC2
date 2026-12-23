@@ -212,6 +212,17 @@ QString AxScriptEngine::sandboxRoot() const
     return QDir::cleanPath(root);
 }
 
+void AxScriptEngine::allowReadFilePath(const QString &path)
+{
+    const QString expanded = expandTildePath(path);
+    if (expanded.isEmpty())
+        return;
+
+    const QString key = normalizePathKey(absoluteOrCanonical(expanded));
+    if (!allowedReadFiles.contains(key))
+        allowedReadFiles.append(key);
+}
+
 bool AxScriptEngine::resolveFsPath(QString& path, const bool forWrite, QString* errorOut) const
 {
     auto fail = [&](const QString& msg) {
@@ -263,6 +274,10 @@ bool AxScriptEngine::resolveFsPath(QString& path, const bool forWrite, QString* 
     }
 
     const QString checkPath = absoluteOrCanonical(path);
+    if (!forWrite && allowedReadFiles.contains(normalizePathKey(checkPath))) {
+        path = QDir::cleanPath(path);
+        return true;
+    }
 
     for (const QString& r : allowedRoots) {
         if (pathIsUnderRoot(checkPath, r) || pathIsUnderRoot(path, r)) {

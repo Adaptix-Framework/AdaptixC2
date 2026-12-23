@@ -5,6 +5,7 @@
 #include <QJSValue>
 #include <QJSEngine>
 #include <QString>
+#include <QStringList>
 #include <QObject>
 #include <QWidget>
 #include <main.h>
@@ -64,6 +65,7 @@ Q_OBJECT
 
     AxScriptTrust trustLevel = AxScriptTrust::Local;
     bool scriptEnabled = true;
+    QStringList allowedReadFiles;
 
 public:
     ScriptContext context;
@@ -95,6 +97,7 @@ public:
     bool allowProcess() const;
     bool sandboxFs() const;
     QString sandboxRoot() const;
+    void allowReadFilePath(const QString &path);
     bool resolveFsPath(QString& path, bool forWrite, QString* errorOut = nullptr) const;
 
     void registerObject(QObject* obj);
