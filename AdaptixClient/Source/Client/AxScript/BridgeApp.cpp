@@ -1275,7 +1275,10 @@ QString BridgeApp::prompt_open_file(const QString &caption, const QString &filte
     if (adaptix && adaptix->GetProfile())
         baseDir = adaptix->GetProfile()->GetProjectDir();
 
-    return QFileDialog::getOpenFileName(nullptr, caption, baseDir, filter);
+    const QString selectedFile = QFileDialog::getOpenFileName(nullptr, caption, baseDir, filter);
+    if (!selectedFile.isEmpty() && scriptEngine)
+        scriptEngine->allowReadFilePath(selectedFile);
+    return selectedFile;
 }
 
 QString BridgeApp::prompt_open_dir(const QString &caption)
